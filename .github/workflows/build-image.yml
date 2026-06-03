@@ -17,7 +17,7 @@ on:
         description: "hrms branch (version-16 for ERPNext v16)"
         default: "version-16"
       image_tag:
-        description: "tag to push to ghcr.io/${{ github.repository }}"
+        description: "image tag to push (e.g. v16)"
         default: "v16"
       frappe_docker_ref:
         description: "frappe_docker ref providing images/custom/Containerfile"
