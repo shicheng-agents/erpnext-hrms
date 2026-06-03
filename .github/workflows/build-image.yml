@@ -1,0 +1,70 @@
+name: build-erpnext-hrms-image
+
+# Build a custom frappe/erpnext image with the `hrms` app baked in, on GitHub's
+# runners (so resource-constrained servers never build locally), and push to GHCR.
+# Trigger manually: Actions -> build-erpnext-hrms-image -> Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      frappe_branch:
+        description: "frappe branch/tag (pin to the CORE version already running = additive, not an upgrade)"
+        default: "v16.18.3"
+      erpnext_branch:
+        description: "erpnext branch/tag (pin to the running version)"
+        default: "v16.19.1"
+      hrms_branch:
+        description: "hrms branch (version-16 for ERPNext v16)"
+        default: "version-16"
+      image_tag:
+        description: "tag to push to ghcr.io/${{ github.repository }}"
+        default: "v16"
+      frappe_docker_ref:
+        description: "frappe_docker ref providing images/custom/Containerfile"
+        default: "main"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout this repo (apps.json default)
+        uses: actions/checkout@v4
+
+      - name: Clone frappe_docker (build context + custom Containerfile)
+        run: git clone --depth 1 --branch "${{ inputs.frappe_docker_ref }}" https://github.com/frappe/frappe_docker.git fd
+
+      - name: Write apps.json (erpnext + hrms at requested branches)
+        run: |
+          cat > fd/apps.json <<EOF
+          [
+            { "url": "https://github.com/frappe/erpnext", "branch": "${{ inputs.erpnext_branch }}" },
+            { "url": "https://github.com/frappe/hrms",    "branch": "${{ inputs.hrms_branch }}" }
+          ]
+          EOF
+          cat fd/apps.json
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push (apps.json passed as a BuildKit secret; frappe via build-arg)
+        uses: docker/build-push-action@v6
+        with:
+          context: fd
+          file: fd/images/custom/Containerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ inputs.image_tag }}
+          build-args: |
+            FRAPPE_PATH=https://github.com/frappe/frappe
+            FRAPPE_BRANCH=${{ inputs.frappe_branch }}
+          secret-files: |
+            apps_json=fd/apps.json

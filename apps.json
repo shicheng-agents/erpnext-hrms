@@ -1,0 +1,4 @@
+[
+  { "url": "https://github.com/frappe/erpnext", "branch": "v16.19.1" },
+  { "url": "https://github.com/frappe/hrms",    "branch": "version-16" }
+]
